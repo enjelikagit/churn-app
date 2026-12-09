@@ -1,0 +1,13 @@
+{
+  "model": "RandomForest + class_weight=balanced (pipeline lengkap)",
+  "sklearn_version": "1.6.1",
+  "best_params": {
+    "clf__max_depth": 8,
+    "clf__min_samples_leaf": 1,
+    "clf__min_samples_split": 10,
+    "clf__n_estimators": 100
+  },
+  "test_recall_churn": 0.7701,
+  "test_auc": 0.8418,
+  "fast_mode": false
+}
