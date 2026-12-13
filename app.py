@@ -7,6 +7,7 @@ import streamlit as st
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "churn_model.joblib")
 INFO_PATH = os.path.join(BASE_DIR, "model_info.json")
+EVAL_PATH = os.path.join(BASE_DIR, "eval_summary.json")
 
 st.set_page_config(page_title="Prediksi Churn Pelanggan", page_icon="📡", layout="wide")
 
@@ -44,6 +45,14 @@ if os.path.exists(INFO_PATH):
             info = json.load(f)
     except Exception:
         info = {}
+
+ev = {}
+if os.path.exists(EVAL_PATH):
+    try:
+        with open(EVAL_PATH, "r", encoding="utf-8") as f:
+            ev = json.load(f)
+    except Exception:
+        ev = {}
 
 try:
     import sklearn
@@ -93,7 +102,7 @@ st.caption(
     "tim retensi (bukan peluang pasti)."
 )
 
-tab1, tab2, tab3 = st.tabs(["Prediksi Individu", "Prediksi Batch (CSV)", "Tentang Model"])
+tab1, tab2, tab_eval, tab3 = st.tabs(["Prediksi Individu", "Prediksi Batch (CSV)", "Evaluasi Model", "Tentang Model"])
 
 # ================================================================== TAB 1
 with tab1:
@@ -215,6 +224,59 @@ with tab2:
                     st.dataframe(out.sort_values("Skor_Churn", ascending=False))
                     st.download_button("Unduh hasil (CSV)", out.to_csv(index=False).encode("utf-8"),
                                        "hasil_prediksi_churn.csv", "text/csv", key="dl_result")
+
+# ================================================================== TAB EVALUASI
+def fmt(x, nd=3):
+    try:
+        return f"{float(x):.{nd}f}"
+    except Exception:
+        return "-"
+
+
+with tab_eval:
+    st.subheader("Evaluasi model pada data uji hold-out (20%)")
+    if not ev:
+        st.info("Berkas eval_summary.json belum tersedia di repositori. Hasil evaluasi lengkap ada di notebook.")
+    else:
+        t = ev.get("test", {})
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("CV F1 churn (mean ± std)", f"{fmt(ev.get('cv_f1_mean'))} ± {fmt(ev.get('cv_f1_std'))}")
+        m2.metric("Test Recall (churn)", fmt(t.get("recall")))
+        m3.metric("Test Precision (churn)", fmt(t.get("precision")))
+        m4.metric("Test ROC-AUC", fmt(t.get("roc_auc")))
+
+        cm = ev.get("confusion")
+        if cm:
+            st.markdown("**Confusion matrix (data uji)**")
+            cm_df = pd.DataFrame(
+                [[cm.get("tn"), cm.get("fp")], [cm.get("fn"), cm.get("tp")]],
+                index=["Aktual: Tidak churn", "Aktual: Churn"],
+                columns=["Prediksi: Tidak churn", "Prediksi: Churn"],
+            )
+            st.dataframe(cm_df)
+            st.caption(
+                f"Pelanggan churn yang lolos (False Negative): {cm.get('fn')} | "
+                f"pelanggan setia yang salah ditandai (False Positive): {cm.get('fp')}."
+            )
+
+        rep = ev.get("classification_report")
+        if rep:
+            try:
+                st.markdown("**Classification report**")
+                st.dataframe(pd.DataFrame(rep).T.round(3))
+            except Exception:
+                pass
+
+        sc = ev.get("scenarios")
+        if sc:
+            try:
+                st.markdown("**Perbandingan skenario (data uji)**")
+                st.dataframe(pd.DataFrame(sc))
+            except Exception:
+                pass
+
+        if ev.get("catatan"):
+            st.caption(ev["catatan"])
 
 # ================================================================== TAB 3
 with tab3:
